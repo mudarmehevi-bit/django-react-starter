@@ -15,5 +15,5 @@ def hello_api(request):
 
 
 class BookViewSet(viewsets.ModelViewSet):
-    queryset = Book.objects.all().order_by("-id")
+    queryset = Book.objects.all()
     serializer_class = BookSerializer

@@ -17,6 +17,7 @@ const App = () => {
         }
         const data = await response.json();
         setHelloData(data);
+        setError(null);
       } catch (err) {
         setError(err.message || "Failed to fetch /api/hello");
       } finally {
