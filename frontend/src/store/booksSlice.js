@@ -1,0 +1,47 @@
+import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
+
+const API_BASE = process.env.REACT_APP_API_URL || "";
+
+export const fetchBooks = createAsyncThunk(
+  "books/fetchBooks",
+  async (_, { rejectWithValue }) => {
+    try {
+      const response = await fetch(`${API_BASE}/api/books/`);
+      if (!response.ok) {
+        return rejectWithValue(`HTTP error: ${response.status}`);
+      }
+      const data = await response.json();
+      return Array.isArray(data) ? data : data.results || [];
+    } catch (err) {
+      return rejectWithValue(err.message || "Failed to fetch /api/books/");
+    }
+  }
+);
+
+const booksSlice = createSlice({
+  name: "books",
+  initialState: {
+    items: [],
+    loading: false,
+    error: null,
+  },
+  reducers: {},
+  extraReducers: (builder) => {
+    builder
+      .addCase(fetchBooks.pending, (state) => {
+        state.loading = true;
+        state.error = null;
+      })
+      .addCase(fetchBooks.fulfilled, (state, action) => {
+        state.loading = false;
+        state.items = action.payload;
+        state.error = null;
+      })
+      .addCase(fetchBooks.rejected, (state, action) => {
+        state.loading = false;
+        state.error = action.payload || "Failed to load books";
+      });
+  },
+});
+
+export default booksSlice.reducer;
