@@ -1,4 +1,5 @@
 import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
+import { authFetch } from "../authService";
 
 const API_BASE = process.env.REACT_APP_API_URL || "";
 
@@ -6,7 +7,7 @@ export const fetchBooks = createAsyncThunk(
   "books/fetchBooks",
   async (_, { rejectWithValue }) => {
     try {
-      const response = await fetch(`${API_BASE}/api/books/`);
+      const response = await authFetch(`${API_BASE}/api/books/`);
       if (!response.ok) {
         return rejectWithValue(`HTTP error: ${response.status}`);
       }

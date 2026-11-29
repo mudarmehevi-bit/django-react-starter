@@ -1,6 +1,15 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { fetchBooks } from "./store/booksSlice";
+import LoginForm from "./LoginForm";
+import {
+  authFetch,
+  clearAuthSession,
+  getStoredUser,
+  getToken,
+  setStoredUser,
+  setToken,
+} from "./authService";
 import "./App.css";
 
 const API_BASE = process.env.REACT_APP_API_URL || "";
@@ -11,17 +20,40 @@ const App = () => {
     (state) => state.books
   );
 
+  const [token, setTokenState] = useState(() => getToken());
+  const [user, setUser] = useState(() => getStoredUser());
   const [helloData, setHelloData] = useState(null);
   const [helloError, setHelloError] = useState(null);
 
+  const loadCurrentUser = useCallback(async (activeToken) => {
+    if (!activeToken) {
+      setUser(null);
+      return;
+    }
+    try {
+      const response = await authFetch(`${API_BASE}/api/auth/me/`);
+      if (response.ok) {
+        const profile = await response.json();
+        setUser(profile);
+        setStoredUser(profile);
+      }
+    } catch {
+      // Keep stored user if offline/unreachable
+    }
+  }, []);
+
   useEffect(() => {
     dispatch(fetchBooks());
-  }, [dispatch]);
+  }, [dispatch, token]);
+
+  useEffect(() => {
+    loadCurrentUser(token);
+  }, [token, loadCurrentUser]);
 
   useEffect(() => {
     const fetchHello = async () => {
       try {
-        const response = await fetch(`${API_BASE}/api/hello`);
+        const response = await authFetch(`${API_BASE}/api/hello`);
         if (!response.ok) {
           throw new Error(`HTTP error: ${response.status}`);
         }
@@ -36,9 +68,63 @@ const App = () => {
     fetchHello();
   }, []);
 
+  const handleLogin = async ({ username, password }) => {
+    const response = await fetch(`${API_BASE}/api/token/`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username, password }),
+    });
+
+    const data = await response.json();
+    if (!response.ok) {
+      throw new Error(data.detail || `Login failed (${response.status})`);
+    }
+
+    const jwtToken = data.access || data.token || data.access_token;
+    if (!jwtToken) {
+      throw new Error("Token missing in server response");
+    }
+
+    setToken(jwtToken);
+    setTokenState(jwtToken);
+
+    const resolvedUser = data.user || { username };
+    setStoredUser(resolvedUser);
+    setUser(resolvedUser);
+  };
+
+  const handleLogout = () => {
+    clearAuthSession();
+    setTokenState(null);
+    setUser(null);
+  };
+
+  const displayName = user?.username || user?.email || "Authenticated User";
+
   return (
     <main style={{ maxWidth: 720, margin: "2.5rem auto", fontFamily: "sans-serif", padding: "0 1rem" }}>
-      <h1>React + Django REST API</h1>
+      <header
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          marginBottom: "1.5rem",
+        }}
+      >
+        <h1 style={{ margin: 0 }}>React + Django REST API</h1>
+        {token && (
+          <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
+            <span>
+              Signed in as <strong>{displayName}</strong>
+            </span>
+            <button type="button" onClick={handleLogout} style={{ padding: "0.4rem 0.8rem", cursor: "pointer" }}>
+              Logout
+            </button>
+          </div>
+        )}
+      </header>
+
+      {!token && <LoginForm onLoginSuccess={handleLogin} />}
 
       {helloData && (
         <p style={{ color: "#444" }}>
@@ -48,7 +134,7 @@ const App = () => {
       {helloError && <p style={{ color: "crimson" }}>Hello API Error: {helloError}</p>}
 
       <section style={{ marginTop: "1.5rem" }}>
-        <h2>Books List (Redux Toolkit)</h2>
+        <h2>Books List</h2>
         {booksLoading && <p>Loading books from /api/books/...</p>}
         {booksError && <p style={{ color: "crimson" }}>Error: {booksError}</p>}
         {!booksLoading && !booksError && books.length === 0 && (
