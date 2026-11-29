@@ -1,5 +1,5 @@
-const TOKEN_KEY = "jwt_access_token";
-const USER_KEY = "jwt_user";
+const TOKEN_KEY = "jwt_token";
+const USER_KEY = "user";
 
 export const getToken = () => localStorage.getItem(TOKEN_KEY);
 
@@ -9,6 +9,11 @@ export const setToken = (token) => {
   } else {
     localStorage.removeItem(TOKEN_KEY);
   }
+};
+
+export const clearAuthSession = () => {
+  localStorage.removeItem(TOKEN_KEY);
+  localStorage.removeItem(USER_KEY);
 };
 
 export const getStoredUser = () => {
@@ -28,26 +33,14 @@ export const setStoredUser = (user) => {
   }
 };
 
-export const clearAuthSession = () => {
-  localStorage.removeItem(TOKEN_KEY);
-  localStorage.removeItem(USER_KEY);
-};
-
-// Authorization header interceptor for protected API requests
-export const authFetch = async (url, options = {}) => {
+export const authFetch = (url, options = {}) => {
   const token = getToken();
-  const headers = new Headers(options.headers || {});
-
-  if (!headers.has("Content-Type") && options.body && typeof options.body === "string") {
-    headers.set("Content-Type", "application/json");
+  const headers = {
+    ...(options.headers || {}),
+    "Content-Type": "application/json",
+  };
+  if (token) {
+    headers["Authorization"] = `Bearer ${token}`;
   }
-
-  if (token && !headers.has("Authorization")) {
-    headers.set("Authorization", `Bearer ${token}`);
-  }
-
-  return fetch(url, {
-    ...options,
-    headers,
-  });
+  return fetch(url, { ...options, headers });
 };

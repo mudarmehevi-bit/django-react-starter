@@ -1,7 +1,10 @@
 import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
 import { authFetch } from "../authService";
 
-const API_BASE = process.env.REACT_APP_API_URL || "";
+const API_BASE = process.env.REACT_APP_API_URL || "http://127.0.0.1:8000";
+if (!process.env.REACT_APP_API_URL) {
+  console.warn("REACT_APP_API_URL is not defined; defaulting to http://127.0.0.1:8000");
+}
 
 export const fetchBooks = createAsyncThunk(
   "books/fetchBooks",
