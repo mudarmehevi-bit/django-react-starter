@@ -34,13 +34,14 @@ export const setStoredUser = (user) => {
 };
 
 export const authFetch = (url, options = {}) => {
-  const token = getToken();
+  const { token, headers: customHeaders, ...rest } = options;
+  const activeToken = token !== undefined ? token : getToken();
   const headers = {
-    ...(options.headers || {}),
+    ...(customHeaders || {}),
     "Content-Type": "application/json",
   };
-  if (token) {
-    headers["Authorization"] = `Bearer ${token}`;
+  if (activeToken) {
+    headers["Authorization"] = `Bearer ${activeToken}`;
   }
-  return fetch(url, { ...options, headers });
+  return fetch(url, { ...rest, headers });
 };

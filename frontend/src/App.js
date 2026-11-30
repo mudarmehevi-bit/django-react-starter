@@ -23,7 +23,7 @@ const App = () => {
     (state) => state.books
   );
 
-  const [token, setTokenState] = useState(() => getToken());
+  const [token, setTokenLocal] = useState(() => getToken());
   const [user, setUser] = useState(() => getStoredUser());
   const [helloData, setHelloData] = useState(null);
   const [helloError, setHelloError] = useState(null);
@@ -34,7 +34,7 @@ const App = () => {
       return;
     }
     try {
-      const response = await authFetch(`${API_BASE}/api/auth/me/`);
+      const response = await authFetch(`${API_BASE}/api/auth/me/`, { token: activeToken });
       if (response.ok) {
         const profile = await response.json();
         setUser(profile);
@@ -47,29 +47,32 @@ const App = () => {
 
   useEffect(() => {
     dispatch(fetchBooks());
-  }, [dispatch]);
-
-  useEffect(() => {
     loadCurrentUser(token);
-  }, [token, loadCurrentUser]);
 
-  useEffect(() => {
+    let active = true;
     const fetchHello = async () => {
       try {
-        const response = await authFetch(`${API_BASE}/api/hello`);
+        const response = await authFetch(`${API_BASE}/api/hello`, { token });
         if (!response.ok) {
           throw new Error(`HTTP error: ${response.status}`);
         }
         const data = await response.json();
-        setHelloData(data);
-        setHelloError(null);
+        if (active) {
+          setHelloData(data);
+          setHelloError(null);
+        }
       } catch (err) {
-        setHelloError(err.message || "Failed to fetch /api/hello");
+        if (active) {
+          setHelloError(err.message || "Failed to fetch /api/hello");
+        }
       }
     };
 
     fetchHello();
-  }, []);
+    return () => {
+      active = false;
+    };
+  }, [dispatch, token, loadCurrentUser]);
 
   const handleLogin = async ({ username, password }) => {
     const response = await fetch(`${API_BASE}/api/token/`, {
@@ -89,7 +92,7 @@ const App = () => {
     }
 
     setToken(jwtToken);
-    setTokenState(jwtToken);
+    setTokenLocal(jwtToken);
 
     const resolvedUser = data.user || { username };
     setStoredUser(resolvedUser);
@@ -98,7 +101,7 @@ const App = () => {
 
   const handleLogout = () => {
     clearAuthSession();
-    setTokenState(null);
+    setTokenLocal(null);
     setUser(null);
   };
 
