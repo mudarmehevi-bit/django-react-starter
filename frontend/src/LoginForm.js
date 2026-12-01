@@ -23,18 +23,11 @@ const LoginForm = ({ onLoginSuccess }) => {
   return (
     <form
       onSubmit={handleSubmit}
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        gap: "0.75rem",
-        padding: "1rem",
-        border: "1px solid #d0d7de",
-        borderRadius: 8,
-        marginBottom: "1.5rem",
-      }}
+      className="flex flex-col gap-4 p-4 sm:p-6 mb-6 bg-white border border-gray-200 rounded-lg shadow-sm"
     >
-      <h2 style={{ margin: 0 }}>Login</h2>
-      <label style={{ display: "flex", flexDirection: "column", gap: "0.25rem" }}>
+      <h2 className="text-lg sm:text-xl font-semibold text-gray-900">Login</h2>
+
+      <label className="flex flex-col gap-1.5 text-sm font-medium text-gray-700">
         Username
         <input
           type="text"
@@ -42,10 +35,11 @@ const LoginForm = ({ onLoginSuccess }) => {
           onChange={(e) => setUsername(e.target.value)}
           required
           autoComplete="username"
-          style={{ padding: "0.5rem" }}
+          className="w-full px-3 py-2 text-sm text-gray-900 bg-white border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
         />
       </label>
-      <label style={{ display: "flex", flexDirection: "column", gap: "0.25rem" }}>
+
+      <label className="flex flex-col gap-1.5 text-sm font-medium text-gray-700">
         Password
         <input
           type="password"
@@ -53,14 +47,16 @@ const LoginForm = ({ onLoginSuccess }) => {
           onChange={(e) => setPassword(e.target.value)}
           required
           autoComplete="current-password"
-          style={{ padding: "0.5rem" }}
+          className="w-full px-3 py-2 text-sm text-gray-900 bg-white border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
         />
       </label>
-      {error && <p style={{ color: "crimson", margin: 0 }}>{error}</p>}
+
+      {error && <p className="text-sm text-red-600">{error}</p>}
+
       <button
         type="submit"
         disabled={submitting}
-        style={{ padding: "0.6rem 1rem", cursor: "pointer", width: "fit-content" }}
+        className="w-full sm:w-auto px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-md hover:bg-blue-700 disabled:opacity-50 cursor-pointer transition-colors"
       >
         {submitting ? "Signing in..." : "Log In"}
       </button>
