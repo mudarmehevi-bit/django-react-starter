@@ -13,7 +13,7 @@ import {
 import "./App.css";
 
 const API_BASE = process.env.REACT_APP_API_URL || "http://127.0.0.1:8000";
-if (!process.env.REACT_APP_API_URL) {
+if (process.env.NODE_ENV !== "production" && !process.env.REACT_APP_API_URL) {
   console.warn("REACT_APP_API_URL is not defined; defaulting to http://127.0.0.1:8000");
 }
 
@@ -28,20 +28,27 @@ const App = () => {
   const [helloData, setHelloData] = useState(null);
   const [helloError, setHelloError] = useState(null);
 
-  const loadCurrentUser = useCallback(async (activeToken) => {
+  const loadCurrentUser = useCallback(async (activeToken, signal) => {
     if (!activeToken) {
       setUser(null);
       return;
     }
     try {
-      const response = await authFetch(`${API_BASE}/api/auth/me/`, { token: activeToken });
-      if (response.ok) {
+      const response = await authFetch(`${API_BASE}/api/auth/me/`, {
+        token: activeToken,
+        signal,
+      });
+      if (response.ok && !signal?.aborted) {
         const profile = await response.json();
-        setUser(profile);
-        setStoredUser(profile);
+        if (!signal?.aborted) {
+          setUser(profile);
+          setStoredUser(profile);
+        }
       }
-    } catch {
-      // Keep stored user if offline/unreachable
+    } catch (err) {
+      if (err?.name !== "AbortError") {
+        // Keep stored user if offline or unreachable
+      }
     }
   }, []);
 
@@ -50,33 +57,36 @@ const App = () => {
   }, [dispatch]);
 
   useEffect(() => {
-    loadCurrentUser(token);
+    const controller = new AbortController();
+    loadCurrentUser(token, controller.signal);
+    return () => controller.abort();
   }, [token, loadCurrentUser]);
 
   useEffect(() => {
-    let active = true;
+    const controller = new AbortController();
+
     const fetchHello = async () => {
       try {
-        const response = await fetch(`${API_BASE}/api/hello`);
+        const response = await fetch(`${API_BASE}/api/hello`, {
+          signal: controller.signal,
+        });
         if (!response.ok) {
           throw new Error(`HTTP error: ${response.status}`);
         }
         const data = await response.json();
-        if (active) {
+        if (!controller.signal.aborted) {
           setHelloData(data);
           setHelloError(null);
         }
       } catch (err) {
-        if (active) {
+        if (err?.name !== "AbortError" && !controller.signal.aborted) {
           setHelloError(err.message || "Failed to fetch /api/hello");
         }
       }
     };
 
     fetchHello();
-    return () => {
-      active = false;
-    };
+    return () => controller.abort();
   }, []);
 
   const handleLogin = async ({ username, password }) => {
