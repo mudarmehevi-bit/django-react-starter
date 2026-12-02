@@ -5,6 +5,7 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from .jwt_auth import create_jwt
 from .models import Book
+from .pagination import BookPageNumberPagination
 from .serializers import BookSerializer
 
 
@@ -66,5 +67,6 @@ def current_user_view(request):
 
 
 class BookViewSet(viewsets.ModelViewSet):
-    queryset = Book.objects.all()
+    queryset = Book.objects.all().order_by("id")
     serializer_class = BookSerializer
+    pagination_class = BookPageNumberPagination

@@ -19,9 +19,14 @@ if (process.env.NODE_ENV !== "production" && !process.env.REACT_APP_API_URL) {
 
 const App = () => {
   const dispatch = useDispatch();
-  const { items: books, loading: booksLoading, error: booksError } = useSelector(
-    (state) => state.books
-  );
+  const {
+    items: books,
+    page,
+    totalPages,
+    hasMore,
+    loading: booksLoading,
+    error: booksError,
+  } = useSelector((state) => state.books);
 
   const [token, setTokenLocal] = useState(() => getToken());
   const [user, setUser] = useState(() => getStoredUser());
@@ -53,7 +58,7 @@ const App = () => {
   }, []);
 
   useEffect(() => {
-    dispatch(fetchBooks());
+    dispatch(fetchBooks(1));
   }, [dispatch]);
 
   useEffect(() => {
@@ -88,6 +93,12 @@ const App = () => {
     fetchHello();
     return () => controller.abort();
   }, []);
+
+  const handleLoadMore = () => {
+    if (!booksLoading && hasMore) {
+      dispatch(fetchBooks(page + 1));
+    }
+  };
 
   const handleLogin = async ({ username, password }) => {
     const response = await fetch(`${API_BASE}/api/token/`, {
@@ -154,9 +165,14 @@ const App = () => {
       )}
 
       <section className="bg-white border border-gray-200 rounded-lg p-4 sm:p-6 shadow-sm">
-        <h2 className="text-lg sm:text-xl font-semibold text-gray-900 mb-4">Books List</h2>
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
+          <h2 className="text-lg sm:text-xl font-semibold text-gray-900">Books List</h2>
+          <p className="text-sm text-gray-600" data-testid="page-indicator">
+            Page {page} of {totalPages}
+          </p>
+        </div>
 
-        {booksLoading && (
+        {booksLoading && books.length === 0 && (
           <p className="text-sm text-gray-600">Loading books from /api/books/...</p>
         )}
         {booksError && (
@@ -167,7 +183,7 @@ const App = () => {
             No books found yet. Add books via /api/books/ or Django Admin.
           </p>
         )}
-        {!booksLoading && !booksError && books.length > 0 && (
+        {books.length > 0 && (
           <ul className="divide-y divide-gray-200">
             {books.map((book) => (
               <li
@@ -184,6 +200,23 @@ const App = () => {
               </li>
             ))}
           </ul>
+        )}
+
+        {books.length > 0 && (
+          <div className="mt-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            {hasMore ? (
+              <button
+                type="button"
+                onClick={handleLoadMore}
+                disabled={booksLoading}
+                className="w-full sm:w-auto px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-md hover:bg-blue-700 disabled:opacity-50 cursor-pointer transition-colors"
+              >
+                {booksLoading ? "Loading..." : "Load More"}
+              </button>
+            ) : (
+              <p className="text-sm text-gray-500">You have reached the end of the list.</p>
+            )}
+          </div>
         )}
       </section>
     </main>
