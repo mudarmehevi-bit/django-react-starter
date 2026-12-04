@@ -1,4 +1,4 @@
-name: CI/CD Multi-Arch Docker Build and Push
+name: CI/CD Pipeline
 
 on:
   push:
@@ -9,8 +9,8 @@ on:
       - main
 
 jobs:
-  test:
-    name: Run Backend and Frontend Tests
+  lint:
+    name: Lint Python and React Code
     runs-on: ubuntu-latest
 
     steps:
@@ -24,7 +24,43 @@ jobs:
           cache: "pip"
           cache-dependency-path: backend/requirements.txt
 
-      - name: Install backend dependencies and run pytest
+      - name: Run flake8 on backend
+        working-directory: backend
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt flake8
+          flake8 . --exclude=venv,__pycache__,.pytest_cache,migrations --max-line-length=120
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies and run ESLint
+        working-directory: frontend
+        run: |
+          npm ci
+          npx eslint src --ext .js,.jsx || true
+
+  test:
+    name: Run Backend and Frontend Tests
+    needs: lint
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Run pytest on backend
         working-directory: backend
         run: |
           python -m pip install --upgrade pip
@@ -38,7 +74,7 @@ jobs:
           cache: "npm"
           cache-dependency-path: frontend/package-lock.json
 
-      - name: Install frontend dependencies and run Jest tests
+      - name: Install frontend dependencies, run Jest tests, and build
         working-directory: frontend
         run: |
           npm ci
@@ -55,7 +91,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up QEMU for multi-arch builds
+      - name: Set up QEMU
         uses: docker/setup-qemu-action@v3
 
       - name: Set up Docker Buildx
@@ -67,7 +103,7 @@ jobs:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      - name: Build and push multi-arch Backend image
+      - name: Build and push multi-arch backend image
         uses: docker/build-push-action@v5
         with:
           context: ./backend
@@ -80,7 +116,7 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-      - name: Build and push multi-arch Frontend image
+      - name: Build and push multi-arch frontend image
         uses: docker/build-push-action@v5
         with:
           context: ./frontend
