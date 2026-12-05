@@ -4,7 +4,7 @@ import { Provider } from "react-redux";
 import { configureStore } from "@reduxjs/toolkit";
 import booksReducer from "./store/booksSlice";
 import App from "./App";
-import { authFetch } from "./authService";
+import { authFetch, getToken, setToken } from "./authService";
 
 jest.mock("./authService", () => ({
   getToken: jest.fn(() => null),
@@ -26,13 +26,31 @@ const renderWithStore = () => {
   );
 };
 
-describe("App component", () => {
+describe("App component with AuthContext and PrivateRoute", () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    getToken.mockReturnValue(null);
+    window.history.pushState({}, "", "/");
     global.fetch = jest.fn();
   });
 
-  test("displays hello message, paginated books, and Load More button", async () => {
+  test("redirects unauthenticated /books access to /login and hides protected books list", async () => {
+    window.history.pushState({}, "", "/books");
+    global.fetch.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ message: "Hello, World! Served from Django REST API.", status: "ok" }),
+    });
+
+    renderWithStore();
+
+    expect(await screen.findByText(/Hello, World!/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /log in/i })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: /books list/i })).not.toBeInTheDocument();
+    expect(window.location.pathname).toBe("/login");
+  });
+
+  test("displays books list and Load More button when authenticated", async () => {
+    getToken.mockReturnValue("valid-jwt-token");
     authFetch.mockImplementation((url) => {
       if (url.includes("/api/books/")) {
         return Promise.resolve({
@@ -46,7 +64,7 @@ describe("App component", () => {
           }),
         });
       }
-      return Promise.resolve({ ok: true, json: async () => ({}) });
+      return Promise.resolve({ ok: true, json: async () => ({ username: "admin" }) });
     });
 
     global.fetch.mockResolvedValueOnce({
@@ -56,19 +74,12 @@ describe("App component", () => {
 
     renderWithStore();
 
-    expect(await screen.findByText(/API Status:/i)).toBeInTheDocument();
-    expect(await screen.findByText(/Hello, World!/i)).toBeInTheDocument();
     expect(await screen.findByText(/Clean Code/i)).toBeInTheDocument();
     expect(await screen.findByText(/Page 1 of 2/i)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /load more/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /log in/i })).toBeInTheDocument();
   });
 
   test("submits login form and stores token on valid credentials", async () => {
-    authFetch.mockResolvedValue({
-      ok: true,
-      json: async () => ({ count: 0, total_pages: 1, results: [] }),
-    });
     global.fetch
       .mockResolvedValueOnce({
         ok: true,
@@ -86,10 +97,7 @@ describe("App component", () => {
     fireEvent.click(screen.getByRole("button", { name: /log in/i }));
 
     await waitFor(() => {
-      expect(global.fetch).toHaveBeenCalledWith(
-        expect.stringContaining("/api/token/"),
-        expect.objectContaining({ method: "POST" })
-      );
+      expect(setToken).toHaveBeenCalledWith("mock-jwt-token");
     });
   });
 });
