@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { BrowserRouter, Link, Navigate, Route, Routes, useNavigate } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import { fetchBooks } from "./store/booksSlice";
 import LoginForm from "./LoginForm";
@@ -8,11 +9,8 @@ import PrivateRoute from "./components/PrivateRoute";
 import "./App.css";
 
 const API_BASE = process.env.REACT_APP_API_URL || "http://127.0.0.1:8000";
-if (process.env.NODE_ENV !== "production" && !process.env.REACT_APP_API_URL) {
-  console.warn("REACT_APP_API_URL is not defined; defaulting to http://127.0.0.1:8000");
-}
 
-const BooksSection = () => {
+const BooksPage = () => {
   const dispatch = useDispatch();
   const {
     items: books,
@@ -95,28 +93,22 @@ const BooksSection = () => {
   );
 };
 
+const LoginPage = () => {
+  const { login } = useAuth();
+  const navigate = useNavigate();
+
+  const handleLoginSuccess = async (credentials) => {
+    await login(credentials);
+    navigate("/books", { replace: true });
+  };
+
+  return <LoginForm onLoginSuccess={handleLoginSuccess} />;
+};
+
 const AppContent = () => {
-  const { user, token, login, logout } = useAuth();
-  const [currentPath, setCurrentPath] = useState(() =>
-    typeof window !== "undefined" ? window.location.pathname : "/"
-  );
+  const { user, token, logout } = useAuth();
   const [helloData, setHelloData] = useState(null);
   const [helloError, setHelloError] = useState(null);
-
-  useEffect(() => {
-    const handlePopState = () => {
-      setCurrentPath(window.location.pathname || "/");
-    };
-    window.addEventListener("popstate", handlePopState);
-    return () => window.removeEventListener("popstate", handlePopState);
-  }, []);
-
-  const navigate = (path) => {
-    if (typeof window !== "undefined" && window.history?.pushState) {
-      window.history.pushState({}, "", path);
-    }
-    setCurrentPath(path);
-  };
 
   useEffect(() => {
     const controller = new AbortController();
@@ -145,20 +137,24 @@ const AppContent = () => {
     return () => controller.abort();
   }, []);
 
-  const handleLoginSuccess = async (credentials) => {
-    await login(credentials);
-    if (currentPath === "/login") {
-      navigate("/books");
-    }
-  };
-
   const displayName = user?.username || user?.email || "Authenticated User";
-  const showLoginForm = !token || currentPath === "/login";
 
   return (
     <main className="w-full max-w-full sm:max-w-3xl mx-auto px-4 sm:px-6 py-6 sm:py-10 font-sans text-gray-900">
       <header className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 mb-6 border-b border-gray-200">
-        <h1 className="text-xl sm:text-2xl font-bold tracking-tight">React + Django REST API</h1>
+        <div className="flex items-center gap-4">
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight">React + Django REST API</h1>
+          <nav className="flex items-center gap-3 text-sm">
+            <Link to="/books" className="text-blue-600 hover:underline">
+              Books
+            </Link>
+            {!token && (
+              <Link to="/login" className="text-blue-600 hover:underline">
+                Login
+              </Link>
+            )}
+          </nav>
+        </div>
         {token && (
           <div className="flex flex-wrap items-center gap-3 text-sm">
             <span className="text-gray-700">
@@ -175,8 +171,6 @@ const AppContent = () => {
         )}
       </header>
 
-      {showLoginForm && <LoginForm onLoginSuccess={handleLoginSuccess} />}
-
       {helloData && (
         <div className="p-3 mb-6 text-sm text-gray-700 bg-gray-50 border border-gray-200 rounded-md">
           <strong className="font-semibold text-gray-900">API Status:</strong> {helloData.message}
@@ -186,17 +180,29 @@ const AppContent = () => {
         <p className="mb-6 text-sm text-red-600">Hello API Error: {helloError}</p>
       )}
 
-      <PrivateRoute onRedirectToLogin={() => setCurrentPath("/login")}>
-        <BooksSection />
-      </PrivateRoute>
+      <Routes>
+        <Route path="/login" element={<LoginPage />} />
+        <Route
+          path="/books"
+          element={
+            <PrivateRoute>
+              <BooksPage />
+            </PrivateRoute>
+          }
+        />
+        <Route path="/" element={<Navigate to="/books" replace />} />
+        <Route path="*" element={<Navigate to="/books" replace />} />
+      </Routes>
     </main>
   );
 };
 
 const App = () => (
-  <AuthProvider>
-    <AppContent />
-  </AuthProvider>
+  <BrowserRouter>
+    <AuthProvider>
+      <AppContent />
+    </AuthProvider>
+  </BrowserRouter>
 );
 
 export default App;

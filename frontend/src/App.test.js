@@ -6,6 +6,114 @@ import booksReducer from "./store/booksSlice";
 import App from "./App";
 import { authFetch, getToken, setToken } from "./authService";
 
+jest.mock(
+  "react-router-dom",
+  () => {
+    const React = require("react");
+    const RouterContext = React.createContext({
+      pathname: "/",
+      navigate: jest.fn(),
+    });
+
+    const BrowserRouter = ({ children }) => {
+      const [pathname, setPathname] = React.useState(
+        typeof window !== "undefined" ? window.location.pathname || "/" : "/"
+      );
+
+      React.useEffect(() => {
+        const onPopState = () => setPathname(window.location.pathname || "/");
+        window.addEventListener("popstate", onPopState);
+        return () => window.removeEventListener("popstate", onPopState);
+      }, []);
+
+      const navigate = React.useCallback((to, { replace = false } = {}) => {
+        if (typeof window !== "undefined" && window.history) {
+          if (replace) {
+            window.history.replaceState({}, "", to);
+          } else {
+            window.history.pushState({}, "", to);
+          }
+          window.dispatchEvent(new PopStateEvent("popstate"));
+        }
+        setPathname(to);
+      }, []);
+
+      return (
+        <RouterContext.Provider value={{ pathname, navigate }}>
+          {children}
+        </RouterContext.Provider>
+      );
+    };
+
+    const Routes = ({ children }) => {
+      const { pathname } = React.useContext(RouterContext);
+      const childArray = React.Children.toArray(children);
+      let matched = null;
+      let fallback = null;
+
+      for (const child of childArray) {
+        if (!React.isValidElement(child)) continue;
+        const { path, element } = child.props;
+        if (path === "*") {
+          fallback = element;
+        } else if (path === pathname) {
+          matched = element;
+          break;
+        }
+      }
+
+      return matched || fallback || null;
+    };
+
+    const Route = () => null;
+
+    const Navigate = ({ to, replace = false }) => {
+      const { navigate } = React.useContext(RouterContext);
+      React.useEffect(() => {
+        navigate(to, { replace });
+      }, [to, replace, navigate]);
+      return null;
+    };
+
+    const Link = ({ to, children, ...rest }) => {
+      const { navigate } = React.useContext(RouterContext);
+      return (
+        <a
+          href={to}
+          onClick={(e) => {
+            e.preventDefault();
+            navigate(to);
+          }}
+          {...rest}
+        >
+          {children}
+        </a>
+      );
+    };
+
+    const useNavigate = () => {
+      const { navigate } = React.useContext(RouterContext);
+      return navigate;
+    };
+
+    const useLocation = () => {
+      const { pathname } = React.useContext(RouterContext);
+      return { pathname };
+    };
+
+    return {
+      BrowserRouter,
+      Routes,
+      Route,
+      Navigate,
+      Link,
+      useNavigate,
+      useLocation,
+    };
+  },
+  { virtual: true }
+);
+
 jest.mock("./authService", () => ({
   getToken: jest.fn(() => null),
   setToken: jest.fn(),
@@ -26,7 +134,7 @@ const renderWithStore = () => {
   );
 };
 
-describe("App component with AuthContext and PrivateRoute", () => {
+describe("App component with AuthContext, React Router, and PrivateRoute", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     getToken.mockReturnValue(null);
@@ -80,6 +188,7 @@ describe("App component with AuthContext and PrivateRoute", () => {
   });
 
   test("submits login form and stores token on valid credentials", async () => {
+    window.history.pushState({}, "", "/login");
     global.fetch
       .mockResolvedValueOnce({
         ok: true,
