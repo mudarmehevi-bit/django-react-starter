@@ -11,7 +11,7 @@ import BooksGraphQL from "./components/BooksGraphQL";
 import apolloClient from "./apolloClient";
 import "./App.css";
 
-const API_BASE = process.env.REACT_APP_API_URL || "http://127.0.0.1:8000";
+const getApiBase = () => process.env.REACT_APP_API_URL || "http://127.0.0.1:8000";
 
 const BooksPage = () => {
   const dispatch = useDispatch();
@@ -119,10 +119,11 @@ const AppContent = () => {
 
   useEffect(() => {
     const controller = new AbortController();
+    const apiBase = getApiBase();
 
     const fetchHello = async () => {
       try {
-        const response = await fetch(`${API_BASE}/api/hello`, {
+        const response = await fetch(`${apiBase}/api/hello`, {
           signal: controller.signal,
         });
         if (!response.ok) {
