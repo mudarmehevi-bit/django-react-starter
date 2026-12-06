@@ -1,11 +1,14 @@
 import React, { useEffect, useState } from "react";
 import { BrowserRouter, Link, Navigate, Route, Routes, useNavigate } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
+import { ApolloProvider } from "@apollo/client/react";
 import { fetchBooks } from "./store/booksSlice";
 import LoginForm from "./LoginForm";
 import { AuthProvider } from "./context/AuthContext";
 import useAuth from "./hooks/useAuth";
 import PrivateRoute from "./components/PrivateRoute";
+import BooksGraphQL from "./components/BooksGraphQL";
+import apolloClient from "./apolloClient";
 import "./App.css";
 
 const API_BASE = process.env.REACT_APP_API_URL || "http://127.0.0.1:8000";
@@ -32,64 +35,68 @@ const BooksPage = () => {
   };
 
   return (
-    <section
-      aria-label="Books List"
-      className="bg-white border border-gray-200 rounded-lg p-4 sm:p-6 shadow-sm"
-    >
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
-        <h2 className="text-lg sm:text-xl font-semibold text-gray-900">Books List</h2>
-        <p className="text-sm text-gray-600" data-testid="page-indicator">
-          Page {page} of {totalPages}
-        </p>
-      </div>
-
-      {booksLoading && books.length === 0 && (
-        <p className="text-sm text-gray-600">Loading books from /api/books/...</p>
-      )}
-      {booksError && (
-        <p className="text-sm text-red-600">Error: {booksError}</p>
-      )}
-      {!booksLoading && !booksError && books.length === 0 && (
-        <p className="text-sm text-gray-600">
-          No books found yet. Add books via /api/books/ or Django Admin.
-        </p>
-      )}
-      {books.length > 0 && (
-        <ul className="divide-y divide-gray-200">
-          {books.map((book) => (
-            <li
-              key={book.id}
-              className="py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 text-sm"
-            >
-              <div>
-                <strong className="font-semibold text-gray-900">{book.title}</strong>
-                <span className="text-gray-600"> — {book.author}</span>
-              </div>
-              {book.published_date && (
-                <span className="text-xs text-gray-500">{book.published_date}</span>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-
-      {books.length > 0 && (
-        <div className="mt-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          {hasMore ? (
-            <button
-              type="button"
-              onClick={handleLoadMore}
-              disabled={booksLoading}
-              className="w-full sm:w-auto px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-md hover:bg-blue-700 disabled:opacity-50 cursor-pointer transition-colors"
-            >
-              {booksLoading ? "Loading..." : "Load More"}
-            </button>
-          ) : (
-            <p className="text-sm text-gray-500">You have reached the end of the list.</p>
-          )}
+    <>
+      <section
+        aria-label="Books List"
+        className="bg-white border border-gray-200 rounded-lg p-4 sm:p-6 shadow-sm"
+      >
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
+          <h2 className="text-lg sm:text-xl font-semibold text-gray-900">Books List</h2>
+          <p className="text-sm text-gray-600" data-testid="page-indicator">
+            Page {page} of {totalPages}
+          </p>
         </div>
-      )}
-    </section>
+
+        {booksLoading && books.length === 0 && (
+          <p className="text-sm text-gray-600">Loading books from /api/books/...</p>
+        )}
+        {booksError && (
+          <p className="text-sm text-red-600">Error: {booksError}</p>
+        )}
+        {!booksLoading && !booksError && books.length === 0 && (
+          <p className="text-sm text-gray-600">
+            No books found yet. Add books via /api/books/ or Django Admin.
+          </p>
+        )}
+        {books.length > 0 && (
+          <ul className="divide-y divide-gray-200">
+            {books.map((book) => (
+              <li
+                key={book.id}
+                className="py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 text-sm"
+              >
+                <div>
+                  <strong className="font-semibold text-gray-900">{book.title}</strong>
+                  <span className="text-gray-600"> — {book.author}</span>
+                </div>
+                {book.published_date && (
+                  <span className="text-xs text-gray-500">{book.published_date}</span>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {books.length > 0 && (
+          <div className="mt-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            {hasMore ? (
+              <button
+                type="button"
+                onClick={handleLoadMore}
+                disabled={booksLoading}
+                className="w-full sm:w-auto px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-md hover:bg-blue-700 disabled:opacity-50 cursor-pointer transition-colors"
+              >
+                {booksLoading ? "Loading..." : "Load More"}
+              </button>
+            ) : (
+              <p className="text-sm text-gray-500">You have reached the end of the list.</p>
+            )}
+          </div>
+        )}
+      </section>
+
+      <BooksGraphQL />
+    </>
   );
 };
 
@@ -198,11 +205,13 @@ const AppContent = () => {
 };
 
 const App = () => (
-  <BrowserRouter>
-    <AuthProvider>
-      <AppContent />
-    </AuthProvider>
-  </BrowserRouter>
+  <ApolloProvider client={apolloClient}>
+    <BrowserRouter>
+      <AuthProvider>
+        <AppContent />
+      </AuthProvider>
+    </BrowserRouter>
+  </ApolloProvider>
 );
 
 export default App;
