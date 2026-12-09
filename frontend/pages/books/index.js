@@ -1,5 +1,9 @@
+import { useState } from "react";
 import Head from "next/head";
 import Link from "next/link";
+import { useRouter } from "next/router";
+import BookList from "../../components/BookList";
+import { csrfFetch, getCsrfToken } from "../../utils/csrf";
 
 const getBackendUrl = () =>
   process.env.API_URL || process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
@@ -77,16 +81,119 @@ export async function getServerSideProps({ req, res, query }) {
   }
 }
 
-export default function BooksSSRPage({ books, page, totalPages, error }) {
+export default function BooksSSRPage({ books: initialBooks, page, totalPages, error }) {
+  const router = useRouter();
+  const [books, setBooks] = useState(initialBooks || []);
+  const [title, setTitle] = useState("");
+  const [author, setAuthor] = useState("");
+  const [publishedDate, setPublishedDate] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [actionError, setActionError] = useState(null);
+  const [actionSuccess, setActionSuccess] = useState(null);
+
+  const apiBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+
+  const handleAddBook = async (e) => {
+    e.preventDefault();
+    setSubmitting(true);
+    setActionError(null);
+    setActionSuccess(null);
+
+    const csrfToken = getCsrfToken();
+
+    try {
+      const res = await csrfFetch(`${apiBase}/api/books/`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(csrfToken ? { "X-CSRFToken": csrfToken } : {}),
+        },
+        body: JSON.stringify({
+          title: title.trim(),
+          author: author.trim(),
+          ...(publishedDate ? { published_date: publishedDate } : {}),
+        }),
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.detail || `Failed to create book (HTTP ${res.status})`);
+      }
+
+      setBooks((prev) => [data, ...prev]);
+      setTitle("");
+      setAuthor("");
+      setPublishedDate("");
+      setActionSuccess("Book added with X-CSRFToken protection.");
+      router.replace(router.asPath);
+    } catch (err) {
+      setActionError(err.message || "Error creating book");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   return (
     <>
       <Head>
         <title>{`Books (Page ${page}) | Next.js + Django SSR`}</title>
         <meta
           name="description"
-          content="Browse our server-side rendered book collection fetched securely via Django REST API."
+          content="Browse and manage our server-side rendered book collection with CSRF token protection."
         />
       </Head>
+
+      <section
+        aria-label="Add Book"
+        className="bg-white border border-gray-200 rounded-lg p-4 sm:p-6 shadow-sm mb-6"
+      >
+        <h2 className="text-lg font-semibold text-gray-900 mb-3">Add a New Book</h2>
+
+        {actionError && (
+          <p role="alert" className="mb-3 p-3 text-sm text-red-700 bg-red-50 border border-red-200 rounded-md">
+            {actionError}
+          </p>
+        )}
+        {actionSuccess && (
+          <p role="status" className="mb-3 p-3 text-sm text-green-700 bg-green-50 border border-green-200 rounded-md">
+            {actionSuccess}
+          </p>
+        )}
+
+        <form onSubmit={handleAddBook} className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <input
+            type="text"
+            placeholder="Book title"
+            required
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            className="px-3 py-2 border border-gray-300 rounded-md text-sm"
+          />
+          <input
+            type="text"
+            placeholder="Author name"
+            required
+            value={author}
+            onChange={(e) => setAuthor(e.target.value)}
+            className="px-3 py-2 border border-gray-300 rounded-md text-sm"
+          />
+          <div className="flex gap-2">
+            <input
+              type="date"
+              value={publishedDate}
+              onChange={(e) => setPublishedDate(e.target.value)}
+              className="flex-1 px-3 py-2 border border-gray-300 rounded-md text-sm"
+            />
+            <button
+              type="submit"
+              disabled={submitting}
+              className="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-md hover:bg-blue-700 disabled:opacity-50 whitespace-nowrap"
+            >
+              {submitting ? "Saving..." : "Add Book"}
+            </button>
+          </div>
+        </form>
+      </section>
 
       <section
         aria-label="Books List"
@@ -107,30 +214,7 @@ export default function BooksSSRPage({ books, page, totalPages, error }) {
           </p>
         )}
 
-        {!error && books.length === 0 && (
-          <p className="text-sm text-gray-600">
-            No books available yet. Add books in Django Admin or via <code>/api/books/</code>.
-          </p>
-        )}
-
-        {books.length > 0 && (
-          <ul className="divide-y divide-gray-200">
-            {books.map((book) => (
-              <li
-                key={book.id}
-                className="py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 text-sm"
-              >
-                <div>
-                  <strong className="font-semibold text-gray-900">{book.title}</strong>
-                  <span className="text-gray-600"> — {book.author}</span>
-                </div>
-                {book.published_date && (
-                  <span className="text-xs text-gray-500">{book.published_date}</span>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
+        <BookList books={books} />
 
         <div className="mt-6 flex items-center justify-between text-sm">
           {page > 1 ? (

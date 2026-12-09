@@ -13,3 +13,11 @@ The GitHub Actions workflow in `.github/workflows/ci.yml` runs automatically on 
 ### Required GitHub Secrets
 - `DOCKERHUB_USERNAME`: Your Docker Hub username.
 - `DOCKERHUB_TOKEN`: A Docker Hub Personal Access Token.
+## Web Security & CSRF Protection Flow (Day 36)
+
+1. **Cookie Extraction (`getCsrfToken`)**: Reads the `csrftoken` cookie from `document.cookie` on the client (`frontend/utils/csrf.js`).
+2. **Request Interceptor (`csrfFetch`)**: Automatically attaches `X-CSRFToken: <token>` and `credentials: "include"` on state-changing HTTP methods (`POST`, `PUT`, `PATCH`, `DELETE`).
+3. **Mutating Operations**: Book creation (`POST /api/books/`) on `/books` sends the `X-CSRFToken` header alongside the JSON payload.
+4. **Verification**:
+   - **Without `X-CSRFToken` / valid CSRF cookie**: Django's CSRF protection rejects state-changing requests with `403 Forbidden`.
+   - **With `X-CSRFToken` matching `csrftoken` cookie**: State-changing requests succeed (`201 Created` / `200 OK`).
