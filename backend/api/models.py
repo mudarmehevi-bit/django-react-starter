@@ -55,3 +55,42 @@ class RenderMetric(models.Model):
 
     def __str__(self):
         return f"{self.component_name} [{self.phase}] - {self.actual_duration:.2f}ms"
+
+
+class TaskExecutionLog(models.Model):
+    STATUS_CHOICES = [
+        ("SUCCESS", "Success"),
+        ("FAILURE", "Failure"),
+    ]
+
+    task_name = models.CharField(
+        max_length=150,
+        verbose_name="Task Name",
+    )
+    recipient_email = models.EmailField(
+        blank=True,
+        default="",
+        verbose_name="Recipient Email",
+    )
+    status = models.CharField(
+        max_length=16,
+        choices=STATUS_CHOICES,
+        verbose_name="Execution Status",
+    )
+    detail = models.TextField(
+        blank=True,
+        default="",
+        verbose_name="Details / Error",
+    )
+    created_at = models.DateTimeField(
+        auto_now_add=True,
+        verbose_name="Logged At",
+    )
+
+    class Meta:
+        ordering = ["-created_at"]
+        verbose_name = "Task Execution Log"
+        verbose_name_plural = "Task Execution Logs"
+
+    def __str__(self):
+        return f"{self.task_name} [{self.status}] - {self.recipient_email}"
