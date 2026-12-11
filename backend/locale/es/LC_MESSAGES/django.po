@@ -1,0 +1,13 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: es\n"
+
+msgid "Both username and password are required."
+msgstr "Se requieren tanto el nombre de usuario como la contraseña."
+
+msgid "Username already exists."
+msgstr "El nombre de usuario ya existe."
+
+msgid "Book title and author are required."
+msgstr "El título y el autor del libro son obligatorios."

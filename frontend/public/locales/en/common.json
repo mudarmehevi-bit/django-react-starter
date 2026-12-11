@@ -1,0 +1,15 @@
+{
+  "nav": {
+    "language": "Language",
+    "english": "English",
+    "spanish": "Spanish"
+  },
+  "books": {
+    "title": "Books Catalog",
+    "addHeading": "Add a New Book",
+    "titlePlaceholder": "Book title",
+    "authorPlaceholder": "Author name",
+    "addButton": "Add Book",
+    "saving": "Saving..."
+  }
+}

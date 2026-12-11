@@ -3,7 +3,9 @@ import Head from "next/head";
 import Link from "next/link";
 import { useRouter } from "next/router";
 import BookList from "../../components/BookList";
+import LanguageSelector from "../../components/LanguageSelector";
 import { csrfFetch, getCsrfToken } from "../../utils/csrf";
+import { getActiveLanguage, useTranslation } from "../../utils/i18n";
 
 const getBackendUrl = () =>
   process.env.API_URL || process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
@@ -83,6 +85,7 @@ export async function getServerSideProps({ req, res, query }) {
 
 export default function BooksSSRPage({ books: initialBooks, page, totalPages, error }) {
   const router = useRouter();
+  const { t, language } = useTranslation();
   const [books, setBooks] = useState(initialBooks || []);
   const [title, setTitle] = useState("");
   const [author, setAuthor] = useState("");
@@ -100,12 +103,14 @@ export default function BooksSSRPage({ books: initialBooks, page, totalPages, er
     setActionSuccess(null);
 
     const csrfToken = getCsrfToken();
+    const activeLang = getActiveLanguage() || language || "en";
 
     try {
       const res = await csrfFetch(`${apiBase}/api/books/`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
+          "Accept-Language": activeLang,
           ...(csrfToken ? { "X-CSRFToken": csrfToken } : {}),
         },
         body: JSON.stringify({
@@ -136,18 +141,22 @@ export default function BooksSSRPage({ books: initialBooks, page, totalPages, er
   return (
     <>
       <Head>
-        <title>{`Books (Page ${page}) | Next.js + Django SSR`}</title>
+        <title>{`${t("books.title")} (${page}) | Next.js + Django SSR`}</title>
         <meta
           name="description"
-          content="Browse and manage our server-side rendered book collection with CSRF token protection."
+          content="Browse and manage our server-side rendered book collection with CSRF token protection and i18n."
         />
       </Head>
+
+      <div className="flex justify-end mb-4">
+        <LanguageSelector />
+      </div>
 
       <section
         aria-label="Add Book"
         className="bg-white border border-gray-200 rounded-lg p-4 sm:p-6 shadow-sm mb-6"
       >
-        <h2 className="text-lg font-semibold text-gray-900 mb-3">Add a New Book</h2>
+        <h2 className="text-lg font-semibold text-gray-900 mb-3">{t("books.addHeading")}</h2>
 
         {actionError && (
           <p role="alert" className="mb-3 p-3 text-sm text-red-700 bg-red-50 border border-red-200 rounded-md">
@@ -163,7 +172,7 @@ export default function BooksSSRPage({ books: initialBooks, page, totalPages, er
         <form onSubmit={handleAddBook} className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <input
             type="text"
-            placeholder="Book title"
+            placeholder={t("books.titlePlaceholder")}
             required
             value={title}
             onChange={(e) => setTitle(e.target.value)}
@@ -171,7 +180,7 @@ export default function BooksSSRPage({ books: initialBooks, page, totalPages, er
           />
           <input
             type="text"
-            placeholder="Author name"
+            placeholder={t("books.authorPlaceholder")}
             required
             value={author}
             onChange={(e) => setAuthor(e.target.value)}
@@ -189,7 +198,7 @@ export default function BooksSSRPage({ books: initialBooks, page, totalPages, er
               disabled={submitting}
               className="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-md hover:bg-blue-700 disabled:opacity-50 whitespace-nowrap"
             >
-              {submitting ? "Saving..." : "Add Book"}
+              {submitting ? t("books.saving") : t("books.addButton")}
             </button>
           </div>
         </form>
@@ -201,7 +210,7 @@ export default function BooksSSRPage({ books: initialBooks, page, totalPages, er
       >
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
           <h1 className="text-xl sm:text-2xl font-bold text-gray-900">
-            Books Catalog (SSR)
+            {t("books.title")} (SSR)
           </h1>
           <span className="text-sm text-gray-600">
             Page {page} of {totalPages}

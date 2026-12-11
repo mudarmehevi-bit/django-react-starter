@@ -1,0 +1,15 @@
+{
+  "nav": {
+    "language": "Idioma",
+    "english": "Inglés",
+    "spanish": "Español"
+  },
+  "books": {
+    "title": "Catálogo de Libros",
+    "addHeading": "Agregar un Nuevo Libro",
+    "titlePlaceholder": "Título del libro",
+    "authorPlaceholder": "Nombre del autor",
+    "addButton": "Agregar Libro",
+    "saving": "Guardando..."
+  }
+}

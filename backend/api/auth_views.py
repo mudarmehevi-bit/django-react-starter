@@ -1,5 +1,6 @@
 from django.contrib.auth import get_user_model
 from django.db import transaction
+from django.utils.translation import gettext_lazy as _
 from rest_framework import permissions, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -18,7 +19,7 @@ class RegisterView(APIView):
 
         if not username or not password:
             return Response(
-                {"detail": "Both username and password are required."},
+                {"detail": _("Both username and password are required.")},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
@@ -27,7 +28,7 @@ class RegisterView(APIView):
 
         if User.objects.filter(username=username).exists():
             return Response(
-                {"detail": "Username already exists."},
+                {"detail": _("Username already exists.")},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
