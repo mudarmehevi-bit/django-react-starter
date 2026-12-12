@@ -23,6 +23,8 @@ export default function Document() {
           content="Browse and manage books with Next.js SSR and secure Django JWT authentication."
         />
         <meta property="og:type" content="website" />
+        <link rel="manifest" href="/manifest.json" />
+        <meta name="theme-color" content="#2563eb" />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}

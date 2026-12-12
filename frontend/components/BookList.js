@@ -3,7 +3,7 @@ import React, { Profiler, useCallback } from "react";
 const getApiBase = () =>
   process.env.API_URL || process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
-export default function BookList({ books = [] }) {
+const BookList = React.memo(function BookList({ books = [] }) {
   const handleRender = useCallback(
     (id, phase, actualDuration, baseDuration) => {
       if (typeof window === "undefined") return;
@@ -32,9 +32,9 @@ export default function BookList({ books = [] }) {
           <p className="text-sm text-gray-600">No books available.</p>
         ) : (
           <ul className="divide-y divide-gray-200">
-            {books.map((book) => (
+            {books.map((book, idx) => (
               <li
-                key={book.id}
+                key={book.id ?? `${book.title}-${book.author}-${idx}`}
                 className="py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 text-sm"
               >
                 <div>
@@ -51,4 +51,6 @@ export default function BookList({ books = [] }) {
       </section>
     </Profiler>
   );
-}
+});
+
+export default BookList;
