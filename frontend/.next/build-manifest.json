@@ -5,8 +5,8 @@
   "devFiles": [],
   "ampDevFiles": [],
   "lowPriorityFiles": [
-    "static/KILgy6wcX9OmkP0A2IVsM/_buildManifest.js",
-    "static/KILgy6wcX9OmkP0A2IVsM/_ssgManifest.js"
+    "static/Iw8RHhnthfSB6Til87Nqw/_buildManifest.js",
+    "static/Iw8RHhnthfSB6Til87Nqw/_ssgManifest.js"
   ],
   "rootMainFiles": [],
   "pages": {
@@ -14,14 +14,15 @@
       "static/chunks/webpack-ee7e63bc15b31913.js",
       "static/chunks/framework-64ad27b21261a9ce.js",
       "static/chunks/main-3cda6c34556c1bb9.js",
-      "static/chunks/pages/index-336915f2d9555834.js"
+      "static/chunks/664-d254d21a6fe56bff.js",
+      "static/chunks/pages/index-51be60e34bfef284.js"
     ],
     "/_app": [
       "static/chunks/webpack-ee7e63bc15b31913.js",
       "static/chunks/framework-64ad27b21261a9ce.js",
       "static/chunks/main-3cda6c34556c1bb9.js",
-      "static/css/2d3d6436d807c7fd.css",
-      "static/chunks/pages/_app-a39cd6142f38a94c.js"
+      "static/css/05f741238b4ddd6d.css",
+      "static/chunks/pages/_app-9c652ea4252bc7dd.js"
     ],
     "/_error": [
       "static/chunks/webpack-ee7e63bc15b31913.js",
@@ -33,13 +34,14 @@
       "static/chunks/webpack-ee7e63bc15b31913.js",
       "static/chunks/framework-64ad27b21261a9ce.js",
       "static/chunks/main-3cda6c34556c1bb9.js",
-      "static/chunks/pages/books-34d4a7ec78b651ef.js"
+      "static/chunks/664-d254d21a6fe56bff.js",
+      "static/chunks/pages/books-08193bf4449bb7fc.js"
     ],
     "/login": [
       "static/chunks/webpack-ee7e63bc15b31913.js",
       "static/chunks/framework-64ad27b21261a9ce.js",
       "static/chunks/main-3cda6c34556c1bb9.js",
-      "static/chunks/pages/login-3524303b9eb8543b.js"
+      "static/chunks/pages/login-c6c73057c7e78004.js"
     ]
   },
   "ampFirstPages": []

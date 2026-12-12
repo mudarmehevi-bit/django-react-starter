@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Head from "next/head";
 import Link from "next/link";
 import { useRouter } from "next/router";
@@ -93,11 +93,62 @@ export default function BooksSSRPage({ books: initialBooks, page, totalPages, er
   const [submitting, setSubmitting] = useState(false);
   const [actionError, setActionError] = useState(null);
   const [actionSuccess, setActionSuccess] = useState(null);
+  const [isOffline, setIsOffline] = useState(false);
 
   const apiBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
+  useEffect(() => {
+    const updateOnlineStatus = () => {
+      const offline = typeof navigator !== "undefined" && !navigator.onLine;
+      setIsOffline(offline);
+    };
+
+    updateOnlineStatus();
+    window.addEventListener("online", updateOnlineStatus);
+    window.addEventListener("offline", updateOnlineStatus);
+
+    // Populate or read /api/books/ via CacheFirst cache when online or offline
+    const syncBooksCache = async () => {
+      const endpoint = `${apiBase}/api/books/?page=${page}`;
+      if (typeof caches !== "undefined") {
+        const cache = await caches.open("books-api-cache-first-v1").catch(() => null);
+        if (cache) {
+          const cachedResp = await cache.match(endpoint);
+          if (!navigator.onLine && cachedResp) {
+            const cachedData = await cachedResp.json().catch(() => null);
+            const list = Array.isArray(cachedData) ? cachedData : cachedData?.results;
+            if (Array.isArray(list)) {
+              setBooks(list);
+              return;
+            }
+          }
+          if (navigator.onLine && Array.isArray(initialBooks) && initialBooks.length > 0) {
+            cache.put(
+              endpoint,
+              new Response(JSON.stringify({ results: initialBooks, total_pages: totalPages }), {
+                headers: { "Content-Type": "application/json" },
+              })
+            ).catch(() => {});
+          }
+        }
+      }
+    };
+
+    syncBooksCache();
+
+    return () => {
+      window.removeEventListener("online", updateOnlineStatus);
+      window.removeEventListener("offline", updateOnlineStatus);
+    };
+  }, [apiBase, page, totalPages, initialBooks]);
+
   const handleAddBook = async (e) => {
     e.preventDefault();
+    if (isOffline) {
+      setActionError("You are currently offline. Reconnect to add new books.");
+      return;
+    }
+
     setSubmitting(true);
     setActionError(null);
     setActionSuccess(null);
@@ -144,13 +195,22 @@ export default function BooksSSRPage({ books: initialBooks, page, totalPages, er
         <title>{`${t("books.title")} (${page}) | Next.js + Django SSR`}</title>
         <meta
           name="description"
-          content="Browse and manage our server-side rendered book collection with CSRF token protection and i18n."
+          content="Browse and manage our server-side rendered book collection with offline CacheFirst support and i18n."
         />
       </Head>
 
       <div className="flex justify-end mb-4">
         <LanguageSelector />
       </div>
+
+      {isOffline && (
+        <div
+          role="status"
+          className="mb-4 p-3.5 text-sm font-medium text-amber-900 bg-amber-50 border border-amber-300 rounded-md"
+        >
+          Offline Mode: Showing cached books list from local storage/cache. Some actions requiring the server are paused until you reconnect.
+        </div>
+      )}
 
       <section
         aria-label="Add Book"
@@ -195,7 +255,7 @@ export default function BooksSSRPage({ books: initialBooks, page, totalPages, er
             />
             <button
               type="submit"
-              disabled={submitting}
+              disabled={submitting || isOffline}
               className="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-md hover:bg-blue-700 disabled:opacity-50 whitespace-nowrap"
             >
               {submitting ? t("books.saving") : t("books.addButton")}
@@ -217,7 +277,7 @@ export default function BooksSSRPage({ books: initialBooks, page, totalPages, er
           </span>
         </div>
 
-        {error && (
+        {error && !isOffline && (
           <p role="alert" className="mb-4 p-3 text-sm text-red-700 bg-red-50 border border-red-200 rounded-md">
             {error}
           </p>

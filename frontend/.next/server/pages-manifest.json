@@ -1,1 +1,11 @@
-{"/_app":"pages/_app.js","/api/auth/logout":"pages/api/auth/logout.js","/api/auth/login":"pages/api/auth/login.js","/_error":"pages/_error.js","/_document":"pages/_document.js","/api/auth/session":"pages/api/auth/session.js","/login":"pages/login.html","/books":"pages/books.js","/":"pages/index.html","/404":"pages/404.html"}
+{
+  "/_app": "pages/_app.js",
+  "/_document": "pages/_document.js",
+  "/api/auth/login": "pages/api/auth/login.js",
+  "/_error": "pages/_error.js",
+  "/api/auth/logout": "pages/api/auth/logout.js",
+  "/api/auth/session": "pages/api/auth/session.js",
+  "/login": "pages/login.js",
+  "/books": "pages/books.js",
+  "/": "pages/index.js"
+}
