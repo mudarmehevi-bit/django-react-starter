@@ -28,7 +28,6 @@ self.addEventListener("fetch", (event) => {
 
   const url = new URL(request.url);
 
-  // CacheFirst strategy for /api/books/ requests
   if (url.pathname.startsWith("/api/books/")) {
     event.respondWith(
       caches.open(API_CACHE).then(async (cache) => {
@@ -56,7 +55,6 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Navigation requests: network first with cached page fallback
   if (request.mode === "navigate") {
     event.respondWith(
       fetch(request)

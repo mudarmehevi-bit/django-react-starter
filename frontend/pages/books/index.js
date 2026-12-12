@@ -98,39 +98,51 @@ export default function BooksSSRPage({ books: initialBooks, page, totalPages, er
   const apiBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
   useEffect(() => {
+    if (typeof window === "undefined") {
+      return undefined;
+    }
+
     const updateOnlineStatus = () => {
-      const offline = typeof navigator !== "undefined" && !navigator.onLine;
-      setIsOffline(offline);
+      setIsOffline(!navigator.onLine);
     };
 
     updateOnlineStatus();
     window.addEventListener("online", updateOnlineStatus);
     window.addEventListener("offline", updateOnlineStatus);
 
-    // Populate or read /api/books/ via CacheFirst cache when online or offline
     const syncBooksCache = async () => {
+      if (typeof caches === "undefined") {
+        return;
+      }
+
       const endpoint = `${apiBase}/api/books/?page=${page}`;
-      if (typeof caches !== "undefined") {
-        const cache = await caches.open("books-api-cache-first-v1").catch(() => null);
-        if (cache) {
-          const cachedResp = await cache.match(endpoint);
-          if (!navigator.onLine && cachedResp) {
-            const cachedData = await cachedResp.json().catch(() => null);
-            const list = Array.isArray(cachedData) ? cachedData : cachedData?.results;
-            if (Array.isArray(list)) {
-              setBooks(list);
-              return;
-            }
-          }
-          if (navigator.onLine && Array.isArray(initialBooks) && initialBooks.length > 0) {
-            cache.put(
-              endpoint,
-              new Response(JSON.stringify({ results: initialBooks, total_pages: totalPages }), {
-                headers: { "Content-Type": "application/json" },
-              })
-            ).catch(() => {});
+      const cache = await caches.open("books-api-cache-first-v1").catch(() => null);
+      if (!cache) {
+        return;
+      }
+
+      if (!navigator.onLine) {
+        const cachedResp = await cache.match(endpoint);
+        if (cachedResp) {
+          const cachedData = await cachedResp.json().catch(() => null);
+          const list = Array.isArray(cachedData) ? cachedData : cachedData?.results;
+          if (Array.isArray(list)) {
+            setBooks(list);
           }
         }
+        return;
+      }
+
+      if (Array.isArray(initialBooks) && initialBooks.length > 0) {
+        await cache
+          .put(
+            endpoint,
+            new Response(
+              JSON.stringify({ results: initialBooks, total_pages: totalPages }),
+              { headers: { "Content-Type": "application/json" } }
+            )
+          )
+          .catch(() => {});
       }
     };
 

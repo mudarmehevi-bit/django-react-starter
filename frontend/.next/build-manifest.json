@@ -5,8 +5,8 @@
   "devFiles": [],
   "ampDevFiles": [],
   "lowPriorityFiles": [
-    "static/Iw8RHhnthfSB6Til87Nqw/_buildManifest.js",
-    "static/Iw8RHhnthfSB6Til87Nqw/_ssgManifest.js"
+    "static/dwq374mE_SBTEbwg-oMmh/_buildManifest.js",
+    "static/dwq374mE_SBTEbwg-oMmh/_ssgManifest.js"
   ],
   "rootMainFiles": [],
   "pages": {
@@ -22,7 +22,7 @@
       "static/chunks/framework-64ad27b21261a9ce.js",
       "static/chunks/main-3cda6c34556c1bb9.js",
       "static/css/05f741238b4ddd6d.css",
-      "static/chunks/pages/_app-9c652ea4252bc7dd.js"
+      "static/chunks/pages/_app-b4a372da649c832e.js"
     ],
     "/_error": [
       "static/chunks/webpack-ee7e63bc15b31913.js",
@@ -35,7 +35,7 @@
       "static/chunks/framework-64ad27b21261a9ce.js",
       "static/chunks/main-3cda6c34556c1bb9.js",
       "static/chunks/664-d254d21a6fe56bff.js",
-      "static/chunks/pages/books-08193bf4449bb7fc.js"
+      "static/chunks/pages/books-18d6feb4944db26e.js"
     ],
     "/login": [
       "static/chunks/webpack-ee7e63bc15b31913.js",
