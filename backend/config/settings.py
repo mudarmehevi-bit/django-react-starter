@@ -20,6 +20,7 @@ INSTALLED_APPS = [
     "graphene_django",
     "hello_api",
     "api",
+    "todos",
 ]
 
 MIDDLEWARE = [
