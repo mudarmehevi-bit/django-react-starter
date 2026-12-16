@@ -4,20 +4,25 @@ import Link from "next/link";
 import { useRouter } from "next/router";
 import BookList from "../../components/BookList";
 import LanguageSelector from "../../components/LanguageSelector";
+import { getJwtToken, clearJwtToken } from "../../utils/auth";
+import { API_BASE, BOOKS_CACHE_NAME } from "../../utils/config";
 import { csrfFetch, getCsrfToken } from "../../utils/csrf";
 import { getActiveLanguage, useTranslation } from "../../utils/i18n";
 
-const getTokenFromBrowser = () => {
-  if (typeof window === "undefined") {
+let booksCachePromise = null;
+
+async function getBooksCache() {
+  if (typeof window === "undefined" || typeof caches === "undefined") {
     return null;
   }
-  const fromStorage = localStorage.getItem("jwt_token");
-  if (fromStorage) {
-    return fromStorage;
+  if (!booksCachePromise) {
+    booksCachePromise = caches.open(BOOKS_CACHE_NAME).catch(() => {
+      booksCachePromise = null;
+      return null;
+    });
   }
-  const match = (document.cookie || "").match(/(?:^|;\s*)jwt_token=([^;]+)/);
-  return match ? match[1] : null;
-};
+  return booksCachePromise;
+}
 
 export default function BooksPage() {
   const router = useRouter();
@@ -39,14 +44,12 @@ export default function BooksPage() {
   const [actionSuccess, setActionSuccess] = useState(null);
   const [isOffline, setIsOffline] = useState(false);
 
-  const apiBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
-
   const loadBooks = useCallback(async () => {
     if (!router.isReady) {
       return;
     }
 
-    const token = getTokenFromBrowser();
+    const token = getJwtToken();
     if (!token) {
       router.replace("/login");
       return;
@@ -55,14 +58,15 @@ export default function BooksPage() {
     setLoading(true);
     setError(null);
 
-    const endpoint = ${apiBase}/api/books/?page=;
+    const endpoint = `${API_BASE}/api/books/?page=${page}`;
     const offlineNow = typeof navigator !== "undefined" && !navigator.onLine;
     setIsOffline(offlineNow);
 
     try {
-      if (offlineNow && typeof caches !== "undefined") {
-        const cache = await caches.open("books-api-cache-first-v1").catch(() => null);
-        const cachedResp = cache ? await cache.match(endpoint) : null;
+      const cache = await getBooksCache();
+
+      if (offlineNow && cache) {
+        const cachedResp = await cache.match(endpoint);
         if (cachedResp) {
           const cachedData = await cachedResp.json().catch(() => null);
           const list = Array.isArray(cachedData) ? cachedData : cachedData?.results || [];
@@ -74,21 +78,19 @@ export default function BooksPage() {
 
       const response = await fetch(endpoint, {
         headers: {
-          Authorization: Bearer ,
+          Authorization: `Bearer ${token}`,
           Accept: "application/json",
         },
       });
 
       if (response.status === 401) {
-        if (typeof window !== "undefined") {
-          localStorage.removeItem("jwt_token");
-        }
+        clearJwtToken();
         router.replace("/login");
         return;
       }
 
       if (!response.ok) {
-        throw new Error(Failed to fetch books (HTTP ));
+        throw new Error(`Failed to fetch books (HTTP ${response.status})`);
       }
 
       const payload = await response.json();
@@ -98,20 +100,22 @@ export default function BooksPage() {
       setBooks(list);
       setTotalPages(pages);
 
-      if (typeof caches !== "undefined") {
-        const cache = await caches.open("books-api-cache-first-v1").catch(() => null);
-        if (cache) {
-          await cache
-            .put(endpoint, new Response(JSON.stringify(payload), { headers: { "Content-Type": "application/json" } }))
-            .catch(() => {});
-        }
+      if (cache) {
+        await cache
+          .put(
+            endpoint,
+            new Response(JSON.stringify(payload), {
+              headers: { "Content-Type": "application/json" },
+            })
+          )
+          .catch(() => {});
       }
     } catch (err) {
       setError(err.message || "Unable to reach Django API");
     } finally {
       setLoading(false);
     }
-  }, [router, router.isReady, apiBase, page]);
+  }, [router, router.isReady, page]);
 
   useEffect(() => {
     if (typeof window === "undefined") {
@@ -147,17 +151,17 @@ export default function BooksPage() {
     setActionError(null);
     setActionSuccess(null);
 
-    const token = getTokenFromBrowser();
+    const token = getJwtToken();
     const csrfToken = getCsrfToken();
     const activeLang = getActiveLanguage() || language || "en";
 
     try {
-      const res = await csrfFetch(${apiBase}/api/books/, {
+      const res = await csrfFetch(`${API_BASE}/api/books/`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           "Accept-Language": activeLang,
-          ...(token ? { Authorization: Bearer  } : {}),
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
           ...(csrfToken ? { "X-CSRFToken": csrfToken } : {}),
         },
         body: JSON.stringify({
@@ -169,7 +173,7 @@ export default function BooksPage() {
 
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        throw new Error(data.detail || Failed to create book (HTTP ));
+        throw new Error(data.detail || `Failed to create book (HTTP ${res.status})`);
       }
 
       setBooks((prev) => [data, ...prev]);
@@ -188,7 +192,7 @@ export default function BooksPage() {
   return (
     <>
       <Head>
-        <title>{${t("books.title")} () | Next.js + Django}</title>
+        <title>{`${t("books.title")} (${page}) | Next.js + Django`}</title>
         <meta
           name="description"
           content="Browse and manage our book collection with offline CacheFirst support and i18n."
@@ -288,7 +292,7 @@ export default function BooksPage() {
         <div className="mt-6 flex items-center justify-between text-sm">
           {page > 1 ? (
             <Link
-              href={/books?page=}
+              href={`/books?page=${page - 1}`}
               className="px-3 py-1.5 font-medium text-gray-800 bg-gray-100 border border-gray-300 rounded-md hover:bg-gray-200"
             >
               Previous Page
@@ -299,7 +303,7 @@ export default function BooksPage() {
 
           {page < totalPages && (
             <Link
-              href={/books?page=}
+              href={`/books?page=${page + 1}`}
               className="px-4 py-2 font-medium text-white bg-blue-600 rounded-md hover:bg-blue-700"
             >
               Next Page
