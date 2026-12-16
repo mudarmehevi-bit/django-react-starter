@@ -1,8 +1,13 @@
-/** @type {import('next').NextConfig} */
+﻿/** @type {import('next').NextConfig} */
 const { GenerateSW } = require("workbox-webpack-plugin");
 
 const nextConfig = {
   reactStrictMode: true,
+  output: "export",
+  distDir: "build",
+  images: {
+    unoptimized: true,
+  },
   webpack(config, { isServer, dev }) {
     if (!isServer && !dev) {
       config.plugins.push(

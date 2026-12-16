@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+﻿import { useCallback, useEffect, useState } from "react";
 import Head from "next/head";
 import Link from "next/link";
 import { useRouter } from "next/router";
@@ -7,86 +7,30 @@ import LanguageSelector from "../../components/LanguageSelector";
 import { csrfFetch, getCsrfToken } from "../../utils/csrf";
 import { getActiveLanguage, useTranslation } from "../../utils/i18n";
 
-const getBackendUrl = () =>
-  process.env.API_URL || process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
-
-export async function getServerSideProps({ req, res, query }) {
-  const cookies = req.headers.cookie || "";
-  const tokenMatch = cookies.match(/(?:^|;\s*)jwt_token=([^;]+)/);
-  const jwtToken = tokenMatch ? tokenMatch[1] : null;
-
-  if (!jwtToken) {
-    return {
-      redirect: {
-        destination: "/login",
-        permanent: false,
-      },
-    };
+const getTokenFromBrowser = () => {
+  if (typeof window === "undefined") {
+    return null;
   }
-
-  const page = Number(query.page) > 0 ? Number(query.page) : 1;
-
-  res.setHeader(
-    "Cache-Control",
-    "private, no-cache, no-store, must-revalidate"
-  );
-
-  try {
-    const response = await fetch(`${getBackendUrl()}/api/books/?page=${page}`, {
-      headers: {
-        Authorization: `Bearer ${jwtToken}`,
-        Accept: "application/json",
-      },
-    });
-
-    if (response.status === 401) {
-      return {
-        redirect: {
-          destination: "/login",
-          permanent: false,
-        },
-      };
-    }
-
-    if (!response.ok) {
-      return {
-        props: {
-          books: [],
-          page,
-          totalPages: 1,
-          error: `Failed to fetch books (HTTP ${response.status})`,
-        },
-      };
-    }
-
-    const payload = await response.json();
-    const books = Array.isArray(payload) ? payload : payload.results || [];
-    const totalPages = payload.total_pages || 1;
-
-    return {
-      props: {
-        books,
-        page,
-        totalPages,
-        error: null,
-      },
-    };
-  } catch (err) {
-    return {
-      props: {
-        books: [],
-        page,
-        totalPages: 1,
-        error: err.message || "Unable to reach Django API",
-      },
-    };
+  const fromStorage = localStorage.getItem("jwt_token");
+  if (fromStorage) {
+    return fromStorage;
   }
-}
+  const match = (document.cookie || "").match(/(?:^|;\s*)jwt_token=([^;]+)/);
+  return match ? match[1] : null;
+};
 
-export default function BooksSSRPage({ books: initialBooks, page, totalPages, error }) {
+export default function BooksPage() {
   const router = useRouter();
   const { t, language } = useTranslation();
-  const [books, setBooks] = useState(initialBooks || []);
+
+  const rawPage = Number(router.query?.page);
+  const page = Number.isFinite(rawPage) && rawPage > 0 ? rawPage : 1;
+
+  const [books, setBooks] = useState([]);
+  const [totalPages, setTotalPages] = useState(1);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
   const [title, setTitle] = useState("");
   const [author, setAuthor] = useState("");
   const [publishedDate, setPublishedDate] = useState("");
@@ -96,6 +40,78 @@ export default function BooksSSRPage({ books: initialBooks, page, totalPages, er
   const [isOffline, setIsOffline] = useState(false);
 
   const apiBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+
+  const loadBooks = useCallback(async () => {
+    if (!router.isReady) {
+      return;
+    }
+
+    const token = getTokenFromBrowser();
+    if (!token) {
+      router.replace("/login");
+      return;
+    }
+
+    setLoading(true);
+    setError(null);
+
+    const endpoint = ${apiBase}/api/books/?page=;
+    const offlineNow = typeof navigator !== "undefined" && !navigator.onLine;
+    setIsOffline(offlineNow);
+
+    try {
+      if (offlineNow && typeof caches !== "undefined") {
+        const cache = await caches.open("books-api-cache-first-v1").catch(() => null);
+        const cachedResp = cache ? await cache.match(endpoint) : null;
+        if (cachedResp) {
+          const cachedData = await cachedResp.json().catch(() => null);
+          const list = Array.isArray(cachedData) ? cachedData : cachedData?.results || [];
+          setBooks(list);
+          setTotalPages(cachedData?.total_pages || 1);
+          return;
+        }
+      }
+
+      const response = await fetch(endpoint, {
+        headers: {
+          Authorization: Bearer ,
+          Accept: "application/json",
+        },
+      });
+
+      if (response.status === 401) {
+        if (typeof window !== "undefined") {
+          localStorage.removeItem("jwt_token");
+        }
+        router.replace("/login");
+        return;
+      }
+
+      if (!response.ok) {
+        throw new Error(Failed to fetch books (HTTP ));
+      }
+
+      const payload = await response.json();
+      const list = Array.isArray(payload) ? payload : payload.results || [];
+      const pages = payload.total_pages || 1;
+
+      setBooks(list);
+      setTotalPages(pages);
+
+      if (typeof caches !== "undefined") {
+        const cache = await caches.open("books-api-cache-first-v1").catch(() => null);
+        if (cache) {
+          await cache
+            .put(endpoint, new Response(JSON.stringify(payload), { headers: { "Content-Type": "application/json" } }))
+            .catch(() => {});
+        }
+      }
+    } catch (err) {
+      setError(err.message || "Unable to reach Django API");
+    } finally {
+      setLoading(false);
+    }
+  }, [router, router.isReady, apiBase, page]);
 
   useEffect(() => {
     if (typeof window === "undefined") {
@@ -110,49 +126,15 @@ export default function BooksSSRPage({ books: initialBooks, page, totalPages, er
     window.addEventListener("online", updateOnlineStatus);
     window.addEventListener("offline", updateOnlineStatus);
 
-    const syncBooksCache = async () => {
-      if (typeof caches === "undefined") {
-        return;
-      }
-
-      const endpoint = `${apiBase}/api/books/?page=${page}`;
-      const cache = await caches.open("books-api-cache-first-v1").catch(() => null);
-      if (!cache) {
-        return;
-      }
-
-      if (!navigator.onLine) {
-        const cachedResp = await cache.match(endpoint);
-        if (cachedResp) {
-          const cachedData = await cachedResp.json().catch(() => null);
-          const list = Array.isArray(cachedData) ? cachedData : cachedData?.results;
-          if (Array.isArray(list)) {
-            setBooks(list);
-          }
-        }
-        return;
-      }
-
-      if (Array.isArray(initialBooks) && initialBooks.length > 0) {
-        await cache
-          .put(
-            endpoint,
-            new Response(
-              JSON.stringify({ results: initialBooks, total_pages: totalPages }),
-              { headers: { "Content-Type": "application/json" } }
-            )
-          )
-          .catch(() => {});
-      }
-    };
-
-    syncBooksCache();
-
     return () => {
       window.removeEventListener("online", updateOnlineStatus);
       window.removeEventListener("offline", updateOnlineStatus);
     };
-  }, [apiBase, page, totalPages, initialBooks]);
+  }, []);
+
+  useEffect(() => {
+    loadBooks();
+  }, [loadBooks]);
 
   const handleAddBook = async (e) => {
     e.preventDefault();
@@ -165,15 +147,17 @@ export default function BooksSSRPage({ books: initialBooks, page, totalPages, er
     setActionError(null);
     setActionSuccess(null);
 
+    const token = getTokenFromBrowser();
     const csrfToken = getCsrfToken();
     const activeLang = getActiveLanguage() || language || "en";
 
     try {
-      const res = await csrfFetch(`${apiBase}/api/books/`, {
+      const res = await csrfFetch(${apiBase}/api/books/, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           "Accept-Language": activeLang,
+          ...(token ? { Authorization: Bearer  } : {}),
           ...(csrfToken ? { "X-CSRFToken": csrfToken } : {}),
         },
         body: JSON.stringify({
@@ -185,15 +169,15 @@ export default function BooksSSRPage({ books: initialBooks, page, totalPages, er
 
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        throw new Error(data.detail || `Failed to create book (HTTP ${res.status})`);
+        throw new Error(data.detail || Failed to create book (HTTP ));
       }
 
       setBooks((prev) => [data, ...prev]);
       setTitle("");
       setAuthor("");
       setPublishedDate("");
-      setActionSuccess("Book added with X-CSRFToken protection.");
-      router.replace(router.asPath);
+      setActionSuccess("Book added.");
+      await loadBooks();
     } catch (err) {
       setActionError(err.message || "Error creating book");
     } finally {
@@ -204,10 +188,10 @@ export default function BooksSSRPage({ books: initialBooks, page, totalPages, er
   return (
     <>
       <Head>
-        <title>{`${t("books.title")} (${page}) | Next.js + Django SSR`}</title>
+        <title>{${t("books.title")} () | Next.js + Django}</title>
         <meta
           name="description"
-          content="Browse and manage our server-side rendered book collection with offline CacheFirst support and i18n."
+          content="Browse and manage our book collection with offline CacheFirst support and i18n."
         />
       </Head>
 
@@ -282,7 +266,7 @@ export default function BooksSSRPage({ books: initialBooks, page, totalPages, er
       >
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
           <h1 className="text-xl sm:text-2xl font-bold text-gray-900">
-            {t("books.title")} (SSR)
+            {t("books.title")}
           </h1>
           <span className="text-sm text-gray-600">
             Page {page} of {totalPages}
@@ -295,12 +279,16 @@ export default function BooksSSRPage({ books: initialBooks, page, totalPages, er
           </p>
         )}
 
-        <BookList books={books} />
+        {loading ? (
+          <p className="text-sm text-gray-600">Loading books...</p>
+        ) : (
+          <BookList books={books} />
+        )}
 
         <div className="mt-6 flex items-center justify-between text-sm">
           {page > 1 ? (
             <Link
-              href={`/books?page=${page - 1}`}
+              href={/books?page=}
               className="px-3 py-1.5 font-medium text-gray-800 bg-gray-100 border border-gray-300 rounded-md hover:bg-gray-200"
             >
               Previous Page
@@ -311,7 +299,7 @@ export default function BooksSSRPage({ books: initialBooks, page, totalPages, er
 
           {page < totalPages && (
             <Link
-              href={`/books?page=${page + 1}`}
+              href={/books?page=}
               className="px-4 py-2 font-medium text-white bg-blue-600 rounded-md hover:bg-blue-700"
             >
               Next Page

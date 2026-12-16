@@ -1,5 +1,6 @@
-import { useEffect } from "react";
+﻿import { useEffect } from "react";
 import Head from "next/head";
+import { AuthProvider } from "../context/AuthContext";
 import "../styles/globals.css";
 
 export default function MyApp({ Component, pageProps }) {
@@ -24,12 +25,12 @@ export default function MyApp({ Component, pageProps }) {
   }, []);
 
   return (
-    <>
+    <AuthProvider>
       <Head>
         <link rel="manifest" href="/manifest.json" />
         <meta name="theme-color" content="#2563eb" />
       </Head>
       <Component {...pageProps} />
-    </>
+    </AuthProvider>
   );
 }
