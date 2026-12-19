@@ -1,87 +1,130 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import apiClient, { setAuthToken, setRefreshHandler } from "../services/apiClient";
 
-export const AuthContext = createContext(undefined);
+const AuthContext = createContext(null);
 
-export const AuthProvider = ({ children }) => {
-  const [user, setUser] = useState(null);
-  const [token, setToken] = useState(null);
-  const [loading, setLoading] = useState(true);
+const ACCESS_KEY = "access_token";
+const REFRESH_KEY = "refresh_token";
 
-  const refreshSession = useCallback(async () => {
-    try {
-      const res = await fetch("/api/auth/session", { credentials: "include" });
-      if (res.ok) {
-        const data = await res.json();
-        setUser(data.user || null);
-        setToken(data.authenticated ? "httpOnly-jwt" : null);
-      } else {
-        setUser(null);
-        setToken(null);
-      }
-    } catch {
-      setUser(null);
-      setToken(null);
-    } finally {
-      setLoading(false);
+export function AuthProvider({ children }) {
+  const [accessToken, setAccessToken] = useState(null);
+  const [refreshToken, setRefreshToken] = useState(null);
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+  const refreshPromiseRef = useRef(null);
+
+  const persistSession = useCallback((nextAccess, nextRefresh) => {
+    setAccessToken(nextAccess);
+    setRefreshToken(nextRefresh);
+    setIsAuthenticated(Boolean(nextAccess));
+    setAuthToken(nextAccess);
+
+    if (typeof window !== "undefined") {
+      if (nextAccess) window.localStorage.setItem(ACCESS_KEY, nextAccess);
+      else window.localStorage.removeItem(ACCESS_KEY);
+
+      if (nextRefresh) window.localStorage.setItem(REFRESH_KEY, nextRefresh);
+      else window.localStorage.removeItem(REFRESH_KEY);
     }
   }, []);
+
+  const logout = useCallback(() => {
+    persistSession(null, null);
+  }, [persistSession]);
+
+  const refreshAccessToken = useCallback(async () => {
+    if (refreshPromiseRef.current) {
+      return refreshPromiseRef.current;
+    }
+
+    const currentRefresh =
+      refreshToken || (typeof window !== "undefined" ? window.localStorage.getItem(REFRESH_KEY) : null);
+
+    if (!currentRefresh) {
+      logout();
+      return null;
+    }
+
+    refreshPromiseRef.current = (async () => {
+      try {
+        // Silent refresh endpoint matching your Django SimpleJWT setup
+        const response = await apiClient.post(
+          "/api/auth/token/refresh/",
+          { refresh: currentRefresh },
+          { _skipAuthRefresh: true }
+        );
+        const nextAccess = response.data?.access;
+        const nextRefresh = response.data?.refresh || currentRefresh;
+
+        if (!nextAccess) {
+          throw new Error("Missing access token in refresh response");
+        }
+
+        persistSession(nextAccess, nextRefresh);
+        return nextAccess;
+      } catch (err) {
+        logout();
+        return null;
+      } finally {
+        refreshPromiseRef.current = null;
+      }
+    })();
+
+    return refreshPromiseRef.current;
+  }, [refreshToken, persistSession, logout]);
 
   useEffect(() => {
-    refreshSession();
-  }, [refreshSession]);
+    setRefreshHandler(refreshAccessToken);
+  }, [refreshAccessToken]);
 
-  const login = useCallback(async ({ username, password }) => {
-    setLoading(true);
-    try {
-      const response = await fetch("/api/auth/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({ username, password }),
-      });
-
-      const data = await response.json();
-      if (!response.ok) {
-        throw new Error(data.detail || `Login failed (${response.status})`);
-      }
-
-      const resolvedUser = data.user || { username };
-      setUser(resolvedUser);
-      setToken("httpOnly-jwt");
-      return resolvedUser;
-    } finally {
-      setLoading(false);
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const savedAccess = window.localStorage.getItem(ACCESS_KEY);
+    const savedRefresh = window.localStorage.getItem(REFRESH_KEY);
+    if (savedAccess) {
+      setAccessToken(savedAccess);
+      setIsAuthenticated(true);
+      setAuthToken(savedAccess);
     }
+    if (savedRefresh) {
+      setRefreshToken(savedRefresh);
+    }
+    setIsLoading(false);
   }, []);
 
-  const logout = useCallback(async () => {
-    await fetch("/api/auth/logout", {
-      method: "POST",
-      credentials: "include",
-    });
-    setUser(null);
-    setToken(null);
-  }, []);
-
-  const value = useMemo(
-    () => ({
-      user,
-      token,
-      loading,
-      isAuthenticated: Boolean(token),
-      login,
-      logout,
-    }),
-    [user, token, loading, login, logout]
+  const login = useCallback(
+    async (credentials) => {
+      const response = await apiClient.post("/api/auth/token/", credentials, {
+        _skipAuthRefresh: true,
+      });
+      const { access, refresh } = response.data;
+      persistSession(access, refresh);
+      return response.data;
+    },
+    [persistSession]
   );
 
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
-};
+  return (
+    <AuthContext.Provider
+      value={{
+        accessToken,
+        refreshToken,
+        isAuthenticated,
+        isLoading,
+        login,
+        logout,
+        refreshAccessToken,
+      }}
+    >
+      {children}
+    </AuthContext.Provider>
+  );
+}
 
-export const useAuth = () => {
+export function useAuth() {
   const ctx = useContext(AuthContext);
   if (!ctx) {
-    throw new Error("useAuth must be used within an AuthProvider");
+    throw new Error("useAuth must be used inside AuthProvider");
   }
   return ctx;
-};
+}
